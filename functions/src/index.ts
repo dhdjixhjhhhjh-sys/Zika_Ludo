@@ -1,6 +1,6 @@
 import {onCall, HttpsError} from 'firebase-functions/v2/https';
 import {onSchedule} from 'firebase-functions/v2/scheduler';
-import {onUserCreated} from 'firebase-functions/v2/identity';
+import * as functionsV1 from 'firebase-functions/v1';
 import {setGlobalOptions} from 'firebase-functions/v2';
 import {onDocumentCreated} from 'firebase-functions/v2/firestore';
 import {createHash, randomUUID} from 'node:crypto';
@@ -16,9 +16,7 @@ const AGORA_APP_CERTIFICATE = defineSecret('AGORA_APP_CERTIFICATE');
 const VIP_THRESHOLDS: Record<number, number> = {1:50000,2:125000,3:250000,4:500000,5:1000000,6:2500000,7:5000000};
 
 // Create a server-owned profile and starter wallet after any Firebase Auth signup.
-export const initializeUserProfile = onUserCreated(async (event) => {
- const user = event.data;
- if (!user) return;
+export const initializeUserProfile = functionsV1.region('europe-west1').auth.user().onCreate(async (user) => {
  const userRef = db.doc(`users/${user.uid}`);
  const walletRef = db.doc(`wallets/${user.uid}`);
  await db.runTransaction(async (tx) => {
