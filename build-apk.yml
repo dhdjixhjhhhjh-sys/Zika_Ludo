@@ -1,0 +1,78 @@
+name: Build Zika Ludo Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android platform files
+        run: flutter create --platforms=android --org com.zika .
+      - name: Add Android runtime permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          content = manifest.read_text()
+          permissions = [
+              'android.permission.INTERNET',
+              'android.permission.RECORD_AUDIO',
+              'android.permission.MODIFY_AUDIO_SETTINGS',
+              'android.permission.ACCESS_NETWORK_STATE',
+              'android.permission.BLUETOOTH',
+              'android.permission.BLUETOOTH_CONNECT',
+              'android.permission.POST_NOTIFICATIONS',
+          ]
+          insertion = ''.join(f'    <uses-permission android:name="{item}" />\n' for item in permissions if item not in content)
+          if insertion:
+              content = content.replace('<application', insertion + '    <application', 1)
+              manifest.write_text(content)
+          PY
+      - name: Configure Firebase for Android (if secret is provided)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+            sed -i '/plugins {/a\    id("com.google.gms.google-services") version "4.4.2" apply false' android/settings.gradle.kts
+            sed -i '/id("com.android.application")/a\    id("com.google.gms.google-services")' android/app/build.gradle.kts
+          else
+            echo '::warning::Firebase Android config is missing. APK may build, but Firebase sign-in will not work until GOOGLE_SERVICES_JSON_BASE64 is configured.'
+          fi
+      - name: Build Firebase Functions
+        working-directory: functions
+        run: npm install && npm run build
+      - name: Install Flutter dependencies
+        run: flutter pub get
+      - name: Analyze Dart source
+        run: flutter analyze --no-pub
+      - name: Build release APK
+        run: flutter build apk --release
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zika-Ludo-Android-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

@@ -1,0 +1,26 @@
+.dart_tool/
+.packages
+.pub-cache/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+.idea/
+.vscode/
+
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+android/local.properties
+android/app/google-services.json
+functions/node_modules/
+functions/lib/
+.firebase/
+.firebaserc
+.env
+
+# Firebase secrets
+android/app/google-services.json
+functions/.env*
+.env*

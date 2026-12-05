@@ -1,0 +1,114 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner() { return signedIn() && request.auth.token.superAdmin == true; }
+    function activeUser() { return signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isBanned != true; }
+    match /users/{uid} {
+      allow read: if activeUser();
+      // Sensitive fields (coins, roles, VIP, level, bans) are server-owned.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','displayName','photoUrl','createdAt']);
+      allow update, delete: if false;
+    }
+    match /rooms/{roomId} {
+      allow read: if activeUser() && (resource.data.isPrivate != true || request.auth.uid in resource.data.memberIds || isOwner());
+      // Room creation is server-only so private PINs are hashed before storage.
+      allow create: if false;
+      allow update, delete: if isOwner() || (activeUser() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','description','updatedAt']));
+    }
+    match /rooms/{roomId}/presence/{uid} { allow read: if activeUser() && (request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberIds || isOwner()); allow write: if false; }
+    match /rooms/{roomId}/messages/{messageId} {
+      allow read: if activeUser() && (
+        get(/databases/$(database)/documents/rooms/$(roomId)).data.isPrivate != true
+        || request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberIds
+        || isOwner()
+      );
+      allow create: if activeUser() && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.senderName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+        && request.resource.data.keys().hasOnly(['senderId','senderName','text','type','cosmetics','createdAt'])
+        && request.resource.data.cosmetics is map
+        && request.resource.data.cosmetics == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('activeShopItems', {})
+        && request.resource.data.text is string && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 4000;
+      allow update, delete: if isOwner();
+    }
+    // Private one-to-one conversations: only the two listed participants can access them.
+    match /conversations/{conversationId} {
+      allow read: if activeUser() && request.auth.uid in resource.data.participantIds;
+      allow create: if activeUser()
+        && request.resource.data.participantIds is list
+        && request.resource.data.participantIds.size() == 2
+        && request.resource.data.participantIds[0] is string
+        && request.resource.data.participantIds[1] is string
+        && request.resource.data.participantIds[0] != request.resource.data.participantIds[1]
+        && request.auth.uid in request.resource.data.participantIds
+        && conversationId == (request.resource.data.participantIds[0] < request.resource.data.participantIds[1]
+          ? request.resource.data.participantIds[0] + '__' + request.resource.data.participantIds[1]
+          : request.resource.data.participantIds[1] + '__' + request.resource.data.participantIds[0])
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.participantIds[0]))
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.participantIds[1]))
+        && get(/databases/$(database)/documents/users/$(request.resource.data.participantIds[0])).data.isBanned != true
+        && get(/databases/$(database)/documents/users/$(request.resource.data.participantIds[1])).data.isBanned != true
+        && request.resource.data.unreadCounts is map
+        && request.resource.data.unreadCounts.size() == 2
+        && request.resource.data.unreadCounts[request.resource.data.participantIds[0]] == 0
+        && request.resource.data.unreadCounts[request.resource.data.participantIds[1]] == 0
+        && request.resource.data.lastMessage == ''
+        && request.resource.data.lastMessageType == 'text'
+        && request.resource.data.lastSenderUid == ''
+        && request.resource.data.lastMessageAt == null
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.keys().hasOnly(['participantIds','createdAt','updatedAt','lastMessage','lastMessageType','lastSenderUid','lastMessageAt','unreadCounts']);
+      // Message previews and unread counters are maintained by trusted Cloud Functions.
+      allow update: if false;
+      allow delete: if false;
+      match /messages/{messageId} {
+        function isParticipant() {
+          return activeUser() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        }
+        allow read: if isParticipant();
+        allow create: if isParticipant()
+          && request.resource.data.senderUid == request.auth.uid
+          && ((request.resource.data.type == 'text'
+              && request.resource.data.keys().hasOnly(['senderUid','type','text','cosmetics','createdAt'])
+              && request.resource.data.cosmetics is map
+              && request.resource.data.cosmetics == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('activeShopItems', {})
+              && request.resource.data.text is string && request.resource.data.text.size() > 0
+              && request.resource.data.text.size() <= 4000)
+            || (request.resource.data.type == 'image'
+              && request.resource.data.keys().hasOnly(['senderUid','type','mediaPath','cosmetics','createdAt'])
+              && request.resource.data.cosmetics is map
+              && request.resource.data.cosmetics == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('activeShopItems', {})
+              && request.resource.data.mediaPath is string
+              && request.resource.data.mediaPath.matches('^dm-media/' + conversationId + '/' + request.auth.uid + '/[^/]+$'))
+            || (request.resource.data.type == 'audio'
+              && request.resource.data.keys().hasOnly(['senderUid','type','audioPath','durationMs','cosmetics','createdAt'])
+              && request.resource.data.cosmetics is map
+              && request.resource.data.cosmetics == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('activeShopItems', {})
+              && request.resource.data.audioPath is string
+              && request.resource.data.audioPath.matches('^dm-audio/' + conversationId + '/' + request.auth.uid + '/[^/]+$')
+              && request.resource.data.durationMs is int
+              && request.resource.data.durationMs > 0 && request.resource.data.durationMs <= 300000));
+        allow update, delete: if false;
+      }
+    }
+    match /relationshipSupport/{id} { allow read, write: if false; }
+    match /relationshipRequests/{id} {
+      allow read: if signedIn() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow write: if false;
+    }
+    match /relationships/{id} {
+      allow read: if signedIn() && request.auth.uid in resource.data.userIds;
+      allow write: if false;
+    }
+    match /users/{uid}/inventory/{itemId} { allow read: if activeUser() && request.auth.uid == uid; allow write: if false; }
+    match /wallets/{uid} { allow read: if signedIn() && (uid == request.auth.uid || isOwner()); allow write: if false; }
+    match /giftLedger/{id} { allow read: if isOwner() || (signedIn() && resource.data.fromUid == request.auth.uid); allow write: if false; }
+    match /levelConfig/{id} { allow read: if signedIn(); allow write: if isOwner(); }
+    match /adminLogs/{id} { allow read: if isOwner(); allow write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

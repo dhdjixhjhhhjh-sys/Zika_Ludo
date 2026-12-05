@@ -1,0 +1,44 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+  function signedIn() { return request.auth != null; }
+  function isOwner() { return signedIn() && request.auth.token.superAdmin == true; }
+  function activeUser() { return signedIn() && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.isBanned != true; }
+  match /profile-media/{uid}/{file} {
+   allow read: if signedIn();
+   allow write: if activeUser() && request.auth.uid == uid && request.resource.size < 5 * 1024 * 1024
+     && request.resource.contentType.matches('image/(jpeg|png|webp)');
+  }
+  match /avatars/{uid}/{file} {
+   allow read: if signedIn();
+   allow write: if signedIn() && request.auth.uid == uid && request.resource.size < 5 * 1024 * 1024
+     && request.resource.contentType.matches('image/(jpeg|png|webp)');
+  }
+  match /dm-audio/{conversationId}/{uid}/{file} {
+   function isConversationMember() {
+    return activeUser() && request.auth.uid == uid
+      && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.participantIds;
+   }
+   allow read: if activeUser()
+     && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.participantIds;
+   allow write: if isConversationMember() && request.resource.size < 10 * 1024 * 1024
+     && request.resource.contentType == 'audio/mp4';
+  }
+  match /dm-media/{conversationId}/{uid}/{file} {
+   function isConversationMember() {
+    return activeUser() && request.auth.uid == uid
+      && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.participantIds;
+   }
+   allow read: if activeUser()
+     && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.participantIds;
+   allow write: if isConversationMember() && request.resource.size < 8 * 1024 * 1024
+     && request.resource.contentType.matches('image/(jpeg|png|webp)');
+  }
+  match /room-media/{roomId}/{file} {
+   allow read: if signedIn();
+   allow write: if signedIn() && request.resource.size < 15 * 1024 * 1024
+     && request.resource.contentType.matches('(image/.*|video/.*)');
+  }
+  match /{allPaths=**} { allow read, write: if isOwner(); }
+ }
+}
