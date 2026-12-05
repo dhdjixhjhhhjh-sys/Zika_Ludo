@@ -77,9 +77,9 @@ jobs:
 
           changed = []
           patterns = [
-              re.compile(r"(\\bcompileSdkVersion\\s+)(\\d+)"),
-              re.compile(r"(\\bcompileSdkVersion\\s*=\\s*)(\\d+)"),
-              re.compile(r"(\\bcompileSdk\\s*=\\s*)(\\d+)"),
+              re.compile(r"(\bcompileSdkVersion\s+)(\d+)"),
+              re.compile(r"(\bcompileSdkVersion\s*=\s*)(\d+)"),
+              re.compile(r"(\bcompileSdk\s*=\s*)(\d+)"),
           ]
           for plugin_dir in plugin_dirs:
               for gradle_file in (plugin_dir / "build.gradle", plugin_dir / "build.gradle.kts"):
@@ -93,8 +93,8 @@ jobs:
                       gradle_file.write_text(updated)
                       changed.append(str(gradle_file))
                   verified = gradle_file.read_text()
-                  if re.search(r"\\bcompileSdkVersion\\s+([0-9]+)", verified) or re.search(r"\\bcompileSdk(?:Version)?\\s*=\\s*([0-9]+)", verified):
-                      values = [int(v) for v in re.findall(r"\\bcompileSdkVersion\\s+([0-9]+)|\\bcompileSdk(?:Version)?\\s*=\\s*([0-9]+)", verified) for v in v if v]
+                  matches = re.findall(r"\bcompileSdkVersion\s+(\d+)|\bcompileSdk(?:Version)?\s*=\s*(\d+)", verified)
+                  values = [int(value) for pair in matches for value in pair if value]
                       if values and min(values) < 34:
                           print(f"ERROR: {gradle_file} still uses compileSdk below 34: {values}")
                           sys.exit(1)
