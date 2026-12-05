@@ -173,6 +173,47 @@ jobs:
               print(path)
           PY
 
+      - name: Fix iris_method_channel Android compile SDK
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          cache = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
+          plugin_dirs = sorted(cache.glob("iris_method_channel-*/android"))
+          if not plugin_dirs:
+              raise SystemExit("iris_method_channel Android plugin directory was not found.")
+          changed = []
+          safe = re.compile(
+              r"(\\bcompileSdkVersion\\s+)safeExtGet\\(\\s*(['\\"])compileSdkVersion\\2\\s*,\\s*\\d+\\s*\\)"
+          )
+          numeric = [
+              re.compile(r"(\\bcompileSdkVersion\\s+)(\\d+)"),
+              re.compile(r"(\\bcompileSdkVersion\\s*=\\s*)(\\d+)"),
+              re.compile(r"(\\bcompileSdk\\s*=\\s*)(\\d+)"),
+          ]
+          for plugin_dir in plugin_dirs:
+              for gradle_file in plugin_dir.glob("build.gradle*"):
+                  source = gradle_file.read_text()
+                  updated = safe.sub(lambda m: m.group(1) + "36", source)
+                  for pattern in numeric:
+                      updated = pattern.sub(
+                          lambda m: m.group(1) + "36" if int(m.group(2)) < 36 else m.group(0),
+                          updated,
+                      )
+                  if updated != source:
+                      gradle_file.write_text(updated)
+                      changed.append(str(gradle_file))
+          if not changed:
+              raise SystemExit("Could not find a supported compileSdk declaration in iris_method_channel.")
+          print("Updated iris_method_channel compile SDK to 36:")
+          print("\\n".join(changed))
+          PY
+
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: flutter build apk --release
