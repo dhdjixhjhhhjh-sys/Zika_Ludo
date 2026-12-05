@@ -14,26 +14,16 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Extract Flutter source
+      - name: Verify Flutter source
         shell: bash
         run: |
-          mkdir -p build_source
-          unzip -o Zika_Ludo_Tested_Stage3.zip -d build_source
-
-          if [ -f "build_source/pubspec.yaml" ]; then
-            PROJECT_DIR="build_source"
-          else
-            PUBSPEC_PATH="$(find build_source -maxdepth 5 -type f -name pubspec.yaml -print -quit)"
-            if [ -z "$PUBSPEC_PATH" ]; then
-              echo "pubspec.yaml was not found in the source archive."
-              find build_source -maxdepth 3 -type f | head -100
-              exit 1
-            fi
-            PROJECT_DIR="$(dirname "$PUBSPEC_PATH")"
+          set -euo pipefail
+          if [ ! -f "pubspec.yaml" ]; then
+            echo "pubspec.yaml was not found in the repository root."
+            exit 1
           fi
-
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Flutter project directory: $PROJECT_DIR"
+          echo "PROJECT_DIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          echo "Flutter project directory: $GITHUB_WORKSPACE"
 
       - name: Setup Java
         uses: actions/setup-java@v4
