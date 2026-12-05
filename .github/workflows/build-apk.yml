@@ -95,9 +95,9 @@ jobs:
                   verified = gradle_file.read_text()
                   matches = re.findall(r"\bcompileSdkVersion\s+(\d+)|\bcompileSdk(?:Version)?\s*=\s*(\d+)", verified)
                   values = [int(value) for pair in matches for value in pair if value]
-                      if values and min(values) < 34:
-                          print(f"ERROR: {gradle_file} still uses compileSdk below 34: {values}")
-                          sys.exit(1)
+                  if values and min(values) < 34:
+                      print(f"ERROR: {gradle_file} still uses compileSdk below 34: {values}")
+                      sys.exit(1)
 
           if not changed:
               print("ERROR: Found Agora plugin but no supported compileSdk declaration was changed.")
