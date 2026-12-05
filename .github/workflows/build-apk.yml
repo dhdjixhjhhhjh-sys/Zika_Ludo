@@ -2,9 +2,6 @@ name: Build Zika Ludo APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -63,7 +60,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-34"
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -88,15 +84,15 @@ jobs:
                   source = gradle_file.read_text()
                   updated = source
                   for pattern in patterns:
-                      updated = pattern.sub(lambda m: m.group(1) + "34" if int(m.group(2)) < 34 else m.group(0), updated)
+                      updated = pattern.sub(lambda m: m.group(1) + "36" if int(m.group(2)) < 36 else m.group(0), updated)
                   if updated != source:
                       gradle_file.write_text(updated)
                       changed.append(str(gradle_file))
                   verified = gradle_file.read_text()
                   matches = re.findall(r"\bcompileSdkVersion\s+(\d+)|\bcompileSdk(?:Version)?\s*=\s*(\d+)", verified)
                   values = [int(value) for pair in matches for value in pair if value]
-                  if values and min(values) < 34:
-                      print(f"ERROR: {gradle_file} still uses compileSdk below 34: {values}")
+                  if values and min(values) < 36:
+                      print(f"ERROR: {gradle_file} still uses compileSdk below 36: {values}")
                       sys.exit(1)
 
           if not changed:
