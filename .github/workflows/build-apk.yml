@@ -51,6 +51,51 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: flutter create --platforms=android --org com.zika .
 
+      - name: Configure Firebase Android (when secret is available)
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON_BASE64}" ]; then
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 is not configured. The APK can compile, but Firebase services will remain unavailable at runtime."
+            exit 0
+          fi
+          mkdir -p android/app
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          app_gradle = next((p for p in (Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")) if p.is_file()), None)
+          if app_gradle is None:
+              raise SystemExit("Android app Gradle file was not generated.")
+          source = app_gradle.read_text()
+          if "com.google.gms.google-services" not in source:
+              if app_gradle.suffix == ".kts":
+                  plugin = '    id("com.google.gms.google-services") version "4.4.2"\\n'
+              else:
+                  plugin = "    id 'com.google.gms.google-services' version '4.4.2'\\n"
+              match = re.search(r"(?m)^plugins\\s*\\{\\s*\\n", source)
+              if not match:
+                  raise SystemExit(f"Could not find plugins block in {app_gradle}")
+              source = source[:match.end()] + plugin + source[match.end():]
+              app_gradle.write_text(source)
+          print(f"Firebase Android configuration installed in {app_gradle}")
+          PY
+          python3 -m json.tool android/app/google-services.json > /dev/null
+
+      - name: Setup Node for Firebase Functions validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate Firebase Cloud Functions
+        working-directory: ${{ env.PROJECT_DIR }}/functions
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
       - name: Install Flutter packages
         working-directory: ${{ env.PROJECT_DIR }}
         run: flutter pub get
