@@ -72,38 +72,50 @@ jobs:
               sys.exit(1)
 
           changed = []
-          patterns = [
+          # Agora 6.6.4 uses compileSdkVersion safeExtGet('compileSdkVersion', 31).
+          safe_pattern = re.compile(
+              r"(\bcompileSdkVersion\s+)safeExtGet\(\s*(['\"])compileSdkVersion\2\s*,\s*\d+\s*\)"
+          )
+          numeric_patterns = [
               re.compile(r"(\bcompileSdkVersion\s+)(\d+)"),
               re.compile(r"(\bcompileSdkVersion\s*=\s*)(\d+)"),
               re.compile(r"(\bcompileSdk\s*=\s*)(\d+)"),
           ]
+
           for plugin_dir in plugin_dirs:
               for gradle_file in (plugin_dir / "build.gradle", plugin_dir / "build.gradle.kts"):
                   if not gradle_file.is_file():
                       continue
                   source = gradle_file.read_text()
-                  updated = source
-                  for pattern in patterns:
-                      updated = pattern.sub(lambda m: m.group(1) + "36" if int(m.group(2)) < 36 else m.group(0), updated)
+                  updated = safe_pattern.sub(lambda m: m.group(1) + "36", source)
+                  for pattern in numeric_patterns:
+                      updated = pattern.sub(
+                          lambda m: m.group(1) + "36" if int(m.group(2)) < 36 else m.group(0),
+                          updated,
+                      )
                   if updated != source:
                       gradle_file.write_text(updated)
                       changed.append(str(gradle_file))
+
                   verified = gradle_file.read_text()
-                  matches = re.findall(r"\bcompileSdkVersion\s+(\d+)|\bcompileSdk(?:Version)?\s*=\s*(\d+)", verified)
-                  values = [int(value) for pair in matches for value in pair if value]
-                  if values and min(values) < 36:
-                      print(f"ERROR: {gradle_file} still uses compileSdk below 36: {values}")
+                  declarations = re.findall(
+                      r"\bcompileSdkVersion\s+(\d+)|\bcompileSdk(?:Version)?\s*=\s*(\d+)",
+                      verified,
+                  )
+                  values = [int(value) for pair in declarations for value in pair if value]
+                  if not values or min(values) < 36:
+                      print(f"ERROR: Could not verify compileSdk 36 in {gradle_file}. Found: {values}")
                       sys.exit(1)
 
           if not changed:
-              print("ERROR: Found Agora plugin but no supported compileSdk declaration was changed.")
+              print("ERROR: Agora compileSdk was already 36 or no supported declaration was found.")
               for plugin_dir in plugin_dirs:
                   for gradle_file in plugin_dir.glob("build.gradle*"):
                       print(f"--- {gradle_file} ---")
                       print(gradle_file.read_text())
               sys.exit(1)
 
-          print("Agora compileSdk patch applied:")
+          print("Agora compileSdk patch applied and verified:")
           for path in changed:
               print(path)
           PY
