@@ -76,7 +76,7 @@ jobs:
                   plugin = '    id("com.google.gms.google-services") version "4.4.2"\n'
               else:
                   plugin = "    id 'com.google.gms.google-services' version '4.4.2'\n"
-              match = re.search(r"(?m)^plugins\s*\\{\s*\n", source)
+              match = re.search(r"(?m)^plugins\s*\{\s*\n", source)
               if not match:
                   raise SystemExit(f"Could not find plugins block in {app_gradle}")
               source = source[:match.end()] + plugin + source[match.end():]
