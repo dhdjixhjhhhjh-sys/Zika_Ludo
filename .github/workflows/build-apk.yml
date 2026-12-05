@@ -49,11 +49,29 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${GOOGLE_SERVICES_JSON_BASE64}" ]; then
-            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 is not configured. The APK can compile, but Firebase services will remain unavailable at runtime."
-            exit 0
+            echo "::error::Missing GOOGLE_SERVICES_JSON_BASE64. Add the valid Firebase config as a Base64 GitHub Actions secret."
+            exit 1
           fi
           mkdir -p android/app
           printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/google-services.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("android/app/google-services.json").read_text())
+          clients = config.get("client", [])
+          matches = [
+              item for item in clients
+              if item.get("client_info", {}).get("android_client_info", {}).get("package_name") == "com.zika.zika_ludo"
+              and item.get("client_info", {}).get("mobilesdk_app_id")
+          ]
+          if not config.get("project_info", {}).get("project_id") or not matches:
+              raise SystemExit(
+                  "Invalid Firebase config: expected project_id and a client with "
+                  "package_name=com.zika.zika_ludo plus client_info.mobilesdk_app_id. "
+                  "Replace GOOGLE_SERVICES_JSON_BASE64 with the latest google-services.json."
+              )
+          print("Firebase config validated for com.zika.zika_ludo.")
+          PY
           python3 - <<'PY'
           from pathlib import Path
           import re
