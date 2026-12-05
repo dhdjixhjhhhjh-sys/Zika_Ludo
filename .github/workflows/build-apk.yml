@@ -73,10 +73,10 @@ jobs:
           source = app_gradle.read_text()
           if "com.google.gms.google-services" not in source:
               if app_gradle.suffix == ".kts":
-                  plugin = '    id("com.google.gms.google-services") version "4.4.2"\\n'
+                  plugin = '    id("com.google.gms.google-services") version "4.4.2"\n'
               else:
-                  plugin = "    id 'com.google.gms.google-services' version '4.4.2'\\n"
-              match = re.search(r"(?m)^plugins\\s*\\{\\s*\\n", source)
+                  plugin = "    id 'com.google.gms.google-services' version '4.4.2'\n"
+              match = re.search(r"(?m)^plugins\s*\\{\s*\n", source)
               if not match:
                   raise SystemExit(f"Could not find plugins block in {app_gradle}")
               source = source[:match.end()] + plugin + source[match.end():]
