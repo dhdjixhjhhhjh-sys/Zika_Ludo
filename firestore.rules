@@ -26,7 +26,7 @@ service cloud.firestore {
     match /users/{uid} {
       // The app's directory/profile screens read public profile fields from this collection.
       // Sensitive balances and administrative changes remain server-owned.
-      allow read: if activeUser();
+      allow read: if activeUser() && (request.auth.uid == uid || isOwner());
       allow create: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'createdAt']);
@@ -36,6 +36,13 @@ service cloud.firestore {
         allow read: if activeUser() && request.auth.uid == uid;
         allow write: if false;
       }
+    }
+
+    // Public directory documents contain only fields safe to show to other users.
+    // They are maintained exclusively by the syncPublicProfile Cloud Function.
+    match /publicProfiles/{uid} {
+      allow read: if activeUser();
+      allow write: if false;
     }
 
     match /rooms/{roomId} {
