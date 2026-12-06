@@ -123,12 +123,12 @@ jobs:
               ("iris_method_channel", re.compile(r"iris_method_channel-[^/]+/android")),
           ]
           safe = re.compile(
-              r"(\\bcompileSdkVersion\\s+)safeExtGet\\(\\s*(['\\"])compileSdkVersion\\2\\s*,\\s*\\d+\\s*\\)"
+              r"(\bcompileSdkVersion\s+)safeExtGet\(\s*(['\"])compileSdkVersion\2\s*,\s*\d+\s*\)"
           )
           numeric = [
-              re.compile(r"(\\bcompileSdkVersion\\s+)(\\d+)"),
-              re.compile(r"(\\bcompileSdkVersion\\s*=\\s*)(\\d+)"),
-              re.compile(r"(\\bcompileSdk\\s*=\\s*)(\\d+)"),
+              re.compile(r"(\bcompileSdkVersion\s+)(\d+)"),
+              re.compile(r"(\bcompileSdkVersion\s*=\s*)(\d+)"),
+              re.compile(r"(\bcompileSdk\s*=\s*)(\d+)"),
           ]
 
           for package, _ in specs:
@@ -153,7 +153,7 @@ jobs:
                       gradle_file.write_text(updated)
                   verified = gradle_file.read_text()
                   declarations = re.findall(
-                      r"\\bcompileSdkVersion\\s+(\\d+)|\\bcompileSdk(?:Version)?\\s*=\\s*(\\d+)",
+                      r"\bcompileSdkVersion\s+(\d+)|\bcompileSdk(?:Version)?\s*=\s*(\d+)",
                       verified,
                   )
                   values = [int(value) for pair in declarations for value in pair if value]
