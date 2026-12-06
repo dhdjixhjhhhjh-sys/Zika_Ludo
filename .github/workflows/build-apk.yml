@@ -108,7 +108,7 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: flutter pub get
 
-      - name: Fix Agora Android compile SDK
+      - name: Verify Android plugin compile SDK requirements
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
@@ -116,102 +116,52 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import re
-          import sys
-
-          pub_cache = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
-          plugin_dirs = sorted(pub_cache.glob("agora_rtc_engine-*/android"))
-          if not plugin_dirs:
-              print("ERROR: agora_rtc_engine Android Gradle directory was not found.")
-              sys.exit(1)
-
-          changed = []
-          # Agora 6.6.4 uses compileSdkVersion safeExtGet('compileSdkVersion', 31).
-          safe_pattern = re.compile(
-              r"(\bcompileSdkVersion\s+)safeExtGet\(\s*(['\"])compileSdkVersion\2\s*,\s*\d+\s*\)"
-          )
-          numeric_patterns = [
-              re.compile(r"(\bcompileSdkVersion\s+)(\d+)"),
-              re.compile(r"(\bcompileSdkVersion\s*=\s*)(\d+)"),
-              re.compile(r"(\bcompileSdk\s*=\s*)(\d+)"),
-          ]
-
-          for plugin_dir in plugin_dirs:
-              for gradle_file in (plugin_dir / "build.gradle", plugin_dir / "build.gradle.kts"):
-                  if not gradle_file.is_file():
-                      continue
-                  source = gradle_file.read_text()
-                  updated = safe_pattern.sub(lambda m: m.group(1) + "36", source)
-                  for pattern in numeric_patterns:
-                      updated = pattern.sub(
-                          lambda m: m.group(1) + "36" if int(m.group(2)) < 36 else m.group(0),
-                          updated,
-                      )
-                  if updated != source:
-                      gradle_file.write_text(updated)
-                      changed.append(str(gradle_file))
-
-                  verified = gradle_file.read_text()
-                  declarations = re.findall(
-                      r"\bcompileSdkVersion\s+(\d+)|\bcompileSdk(?:Version)?\s*=\s*(\d+)",
-                      verified,
-                  )
-                  values = [int(value) for pair in declarations for value in pair if value]
-                  if not values or min(values) < 36:
-                      print(f"ERROR: Could not verify compileSdk 36 in {gradle_file}. Found: {values}")
-                      sys.exit(1)
-
-          if not changed:
-              print("ERROR: Agora compileSdk was already 36 or no supported declaration was found.")
-              for plugin_dir in plugin_dirs:
-                  for gradle_file in plugin_dir.glob("build.gradle*"):
-                      print(f"--- {gradle_file} ---")
-                      print(gradle_file.read_text())
-              sys.exit(1)
-
-          print("Agora compileSdk patch applied and verified:")
-          for path in changed:
-              print(path)
-          PY
-
-      - name: Fix iris_method_channel Android compile SDK
-        working-directory: ${{ env.PROJECT_DIR }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          import sys
 
           cache = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
-          plugin_dirs = sorted(cache.glob("iris_method_channel-*/android"))
-          if not plugin_dirs:
-              raise SystemExit("iris_method_channel Android plugin directory was not found.")
-          changed = []
+          specs = [
+              ("agora_rtc_engine", re.compile(r"agora_rtc_engine-[^/]+/android")),
+              ("iris_method_channel", re.compile(r"iris_method_channel-[^/]+/android")),
+          ]
           safe = re.compile(
-              r"(\bcompileSdkVersion\s+)safeExtGet\(\s*(['\"])compileSdkVersion\2\s*,\s*\d+\s*\)"
+              r"(\\bcompileSdkVersion\\s+)safeExtGet\\(\\s*(['\\"])compileSdkVersion\\2\\s*,\\s*\\d+\\s*\\)"
           )
           numeric = [
-              re.compile(r"(\bcompileSdkVersion\s+)(\d+)"),
-              re.compile(r"(\bcompileSdkVersion\s*=\s*)(\d+)"),
-              re.compile(r"(\bcompileSdk\s*=\s*)(\d+)"),
+              re.compile(r"(\\bcompileSdkVersion\\s+)(\\d+)"),
+              re.compile(r"(\\bcompileSdkVersion\\s*=\\s*)(\\d+)"),
+              re.compile(r"(\\bcompileSdk\\s*=\\s*)(\\d+)"),
           ]
-          for plugin_dir in plugin_dirs:
-              for gradle_file in plugin_dir.glob("build.gradle*"):
-                  source = gradle_file.read_text()
-                  updated = safe.sub(lambda m: m.group(1) + "36", source)
+
+          for package, _ in specs:
+              dirs = sorted(cache.glob(package + "-*/android"))
+              if not dirs:
+                  raise SystemExit(f"Required Android plugin directory not found: {package}")
+              gradle_files = [
+                  file for directory in dirs
+                  for file in directory.glob("build.gradle*") if file.is_file()
+              ]
+              if not gradle_files:
+                  raise SystemExit(f"No Android Gradle file found for {package}")
+              for gradle_file in gradle_files:
+                  original = gradle_file.read_text()
+                  updated = safe.sub(lambda m: m.group(1) + "36", original)
                   for pattern in numeric:
                       updated = pattern.sub(
                           lambda m: m.group(1) + "36" if int(m.group(2)) < 36 else m.group(0),
                           updated,
                       )
-                  if updated != source:
+                  if updated != original:
                       gradle_file.write_text(updated)
-                      changed.append(str(gradle_file))
-          if not changed:
-              raise SystemExit("Could not find a supported compileSdk declaration in iris_method_channel.")
-          print("Updated iris_method_channel compile SDK to 36:")
-          print("\n".join(changed))
+                  verified = gradle_file.read_text()
+                  declarations = re.findall(
+                      r"\\bcompileSdkVersion\\s+(\\d+)|\\bcompileSdk(?:Version)?\\s*=\\s*(\\d+)",
+                      verified,
+                  )
+                  values = [int(value) for pair in declarations for value in pair if value]
+                  if not values or min(values) < 36:
+                      raise SystemExit(
+                          f"{package}: could not verify compileSdk >= 36 in {gradle_file}; found {values}"
+                      )
+                  print(f"{package}: compileSdk verified at {values}")
           PY
 
       - name: Work around Android Lint crash in dependency
