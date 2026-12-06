@@ -380,7 +380,28 @@ class _RoomPageState extends State<RoomPage> {
   Future<void> _loadRoomEntrance() async {try {final active=await widget.store.getMyActiveShopItems();if(active['entrance']=='entrance_royal'&&mounted){setState(()=>_showRoyalEntrance=true);_entranceTimer=Timer(const Duration(seconds:4),(){if(mounted)setState(()=>_showRoyalEntrance=false);});}}catch(e){debugPrint('Entrance cosmetic: $e');}}
 
   @override
-  void dispose() { message.dispose(); _entranceTimer?.cancel(); _roomHeartbeat?.cancel(); _micControlSubscription?.cancel(); widget.store.releaseRoomMic(widget.room.id).catchError((e)=>debugPrint('Mic release: $e')); _rtc?.leaveChannel(); _rtc?.release(); widget.store.leaveRoomOnFirebase(widget.room.id).catchError((e)=>debugPrint('Room leave: $e')); super.dispose(); }
+  void dispose() {
+    message.dispose();
+    _entranceTimer?.cancel();
+    _roomHeartbeat?.cancel();
+    _micControlSubscription?.cancel();
+    final engine = _rtc;
+    _rtc = null;
+    if (engine != null) {
+      unawaited(
+        engine.leaveChannel().catchError((error) {
+          debugPrint('Agora leave: $error');
+        }).whenComplete(() => engine.release()),
+      );
+    }
+    widget.store.releaseRoomMic(widget.room.id).catchError(
+      (error) => debugPrint('Mic release: $error'),
+    );
+    widget.store.leaveRoomOnFirebase(widget.room.id).catchError(
+      (error) => debugPrint('Room leave: $error'),
+    );
+    super.dispose();
+  }
 
   Future<void> _toggleRoomAudio() async {
     if (_joined) {
