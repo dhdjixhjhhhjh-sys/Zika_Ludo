@@ -287,7 +287,7 @@ class ZikaStore {
   Stream<List<Map<String, dynamic>>> watchPrivateContacts() {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return Stream.value(const <Map<String, dynamic>>[]);
-    return _db.collection('users').orderBy('displayName').limit(200).snapshots().map(
+    return _db.collection('publicProfiles').orderBy('displayName').limit(200).snapshots().map(
       (snap) => snap.docs.where((doc) => doc.id != uid).map((doc) => {
         'uid': doc.id,
         'displayName': (doc.data()['displayName'] ?? 'مستخدم').toString(),
@@ -311,8 +311,8 @@ class ZikaStore {
     final uid = _auth.currentUser?.uid;
     if (uid == null) throw StateError('يجب تسجيل الدخول أولاً');
     if (otherUid.isEmpty || otherUid == uid) throw ArgumentError('لا يمكن بدء محادثة مع نفسك');
-    final target = await _db.collection('users').doc(otherUid).get();
-    if (!target.exists || target.data()?['isBanned'] == true) throw StateError('هذا المستخدم غير متاح للمحادثة');
+    final target = await _db.collection('publicProfiles').doc(otherUid).get();
+    if (!target.exists) throw StateError('هذا المستخدم غير متاح للمحادثة');
     final id = _conversationId(uid, otherUid);
     final ref = _db.collection('conversations').doc(id);
     await _db.runTransaction((tx) async {
