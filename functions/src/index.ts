@@ -2,7 +2,7 @@ import {onCall, HttpsError} from 'firebase-functions/v2/https';
 import {onSchedule} from 'firebase-functions/v2/scheduler';
 import * as functionsV1 from 'firebase-functions/v1';
 import {setGlobalOptions} from 'firebase-functions/v2';
-import {onDocumentCreated} from 'firebase-functions/v2/firestore';
+import {onDocumentCreated, onDocumentWritten} from 'firebase-functions/v2/firestore';
 import {createHash, randomUUID} from 'node:crypto';
 import {defineSecret} from 'firebase-functions/params';
 import {RtcTokenBuilder, RtcRole} from 'agora-access-token';
@@ -14,6 +14,31 @@ const db = admin.firestore();
 const AGORA_APP_ID = defineSecret('AGORA_APP_ID');
 const AGORA_APP_CERTIFICATE = defineSecret('AGORA_APP_CERTIFICATE');
 const VIP_THRESHOLDS: Record<number, number> = {1:50000,2:125000,3:250000,4:500000,5:1000000,6:2500000,7:5000000};
+
+// Keep a safe, read-only directory separate from private account documents.
+export const syncPublicProfile = onDocumentWritten('users/{uid}', async (event) => {
+ const after = event.data?.after;
+ const uid = event.params.uid;
+ if (!after?.exists || after.data()?.isBanned === true) {
+  await db.doc(`publicProfiles/${uid}`).delete().catch(() => undefined);
+  return;
+ }
+ const data = after.data()!;
+ await db.doc(`publicProfiles/${uid}`).set({
+  uid,
+  displayName: String(data.displayName ?? 'مستخدم'),
+  photoUrl: String(data.photoUrl ?? ''),
+  coverUrl: String(data.coverUrl ?? ''),
+  level: Number(data.level ?? 0),
+  vipLevel: Number(data.vipLevel ?? 0),
+  isOnline: data.isOnline === true,
+  lastSeenAt: data.lastSeenAt ?? null,
+  activeShopItems: data.activeShopItems && typeof data.activeShopItems === 'object'
+    ? data.activeShopItems : {},
+  profileFrame: String(data.profileFrame ?? 'none'),
+  updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+ }, {merge: false});
+});
 
 // Create a server-owned profile and starter wallet after any Firebase Auth signup.
 export const initializeUserProfile = functionsV1.region('europe-west1').auth.user().onCreate(async (user) => {
