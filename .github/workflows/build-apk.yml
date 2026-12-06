@@ -44,6 +44,39 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: flutter create --platforms=android --org com.zika .
 
+      - name: Configure Android runtime permissions
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          if not manifest.is_file():
+              raise SystemExit("AndroidManifest.xml was not generated.")
+          source = manifest.read_text()
+          permissions = [
+              "android.permission.INTERNET",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.POST_NOTIFICATIONS",
+          ]
+          missing = [
+              f'    <uses-permission android:name="{permission}" />'
+              for permission in permissions
+              if f'android:name="{permission}"' not in source
+          ]
+          if missing:
+              match = re.search(r"(?m)^\s*<application\\b", source)
+              if not match:
+                  raise SystemExit("Could not find application tag in AndroidManifest.xml")
+              source = source[:match.start()] + "\\n".join(missing) + "\\n" + source[match.start():]
+              manifest.write_text(source)
+          print("Android network, microphone, audio-routing and notification permissions verified.")
+          PY
+
       - name: Configure Firebase Android (when secret is available)
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
