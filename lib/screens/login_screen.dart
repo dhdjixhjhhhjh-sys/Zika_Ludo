@@ -54,6 +54,12 @@ class _LoginScreenState extends State<LoginScreen> {
       case 'account-exists-with-different-credential': return 'هذا الرقم أو البريد مرتبط بطريقة دخول أخرى.';
       case 'too-many-requests': return 'محاولات كثيرة. حاول مرة أخرى لاحقًا.';
       case 'network-request-failed': return 'تحقق من اتصال الإنترنت.';
+      case 'operation-not-allowed': return 'طريقة تسجيل الدخول غير مفعّلة في إعدادات Firebase Authentication.';
+      case 'app-not-authorized': return 'هذا التطبيق غير مسجل أو غير معتمد لدى Firebase. راجع اسم الحزمة وبصمة SHA.';
+      case 'invalid-credential': return 'بيانات الدخول غير صالحة. تحقق من إعداد مزود تسجيل الدخول.';
+      case 'web-context-cancelled': return 'تم إلغاء تسجيل الدخول.';
+      case 'captcha-check-failed': return 'تعذر التحقق من أمان رقم الهاتف. حاول مرة أخرى.';
+      case 'quota-exceeded': return 'تم تجاوز حد رسائل التحقق. حاول لاحقًا.';
       default: return e.message ?? 'حدث خطأ أثناء تسجيل الحساب.';
     }
   }
