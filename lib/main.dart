@@ -48,7 +48,7 @@ class ZikaApp extends StatefulWidget {
 }
 
 class _ZikaAppState extends State<ZikaApp> {
-  final ZikaStore store = ZikaStore();
+  late final ZikaStore store = ZikaStore();
 
   @override
   Widget build(BuildContext context) => MaterialApp(
