@@ -1,44 +1,114 @@
 rules_version = '2';
 service firebase.storage {
- match /b/{bucket}/o {
-  function signedIn() { return request.auth != null; }
-  function isOwner() { return signedIn() && request.auth.token.superAdmin == true; }
-  function activeUser() { return signedIn() && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.isBanned != true; }
-  match /profile-media/{uid}/{file} {
-   allow read: if signedIn();
-   allow write: if activeUser() && request.auth.uid == uid && request.resource.size < 5 * 1024 * 1024
-     && request.resource.contentType.matches('image/(jpeg|png|webp)');
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner() {
+      return signedIn() && request.auth.token.superAdmin == true;
+    }
+
+    function activeUser() {
+      return signedIn()
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.isBanned != true;
+    }
+
+    function roomExists(roomId) {
+      return firestore.exists(/databases/(default)/documents/rooms/$(roomId));
+    }
+
+    function roomData(roomId) {
+      return firestore.get(/databases/(default)/documents/rooms/$(roomId)).data;
+    }
+
+    function roomMember(roomId) {
+      return activeUser()
+        && roomExists(roomId)
+        && request.auth.uid in roomData(roomId).memberIds;
+    }
+
+    function validImage() {
+      return request.resource != null
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    match /profile-media/{uid}/{fileName} {
+      // Profile photos are visible to signed-in, non-banned users.
+      allow read: if activeUser();
+      // The app uses exactly avatar.jpg and cover.jpg under the owner's UID.
+      allow write: if activeUser()
+        && request.auth.uid == uid
+        && fileName.matches('(avatar|cover)\\.jpg')
+        && validImage();
+    }
+
+    match /avatars/{uid}/{fileName} {
+      allow read: if activeUser();
+      allow write: if activeUser()
+        && request.auth.uid == uid
+        && validImage();
+    }
+
+    match /dm-audio/{conversationId}/{uid}/{fileName} {
+      function isConversationMember() {
+        return activeUser()
+          && request.auth.uid == uid
+          && request.auth.uid in firestore.get(
+            /databases/(default)/documents/conversations/$(conversationId)
+          ).data.participantIds;
+      }
+
+      allow read: if activeUser()
+        && request.auth.uid in firestore.get(
+          /databases/(default)/documents/conversations/$(conversationId)
+        ).data.participantIds;
+
+      allow write: if isConversationMember()
+        && request.resource != null
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType == 'audio/mp4';
+    }
+
+    match /dm-media/{conversationId}/{uid}/{fileName} {
+      function isConversationMember() {
+        return activeUser()
+          && request.auth.uid == uid
+          && request.auth.uid in firestore.get(
+            /databases/(default)/documents/conversations/$(conversationId)
+          ).data.participantIds;
+      }
+
+      allow read: if activeUser()
+        && request.auth.uid in firestore.get(
+          /databases/(default)/documents/conversations/$(conversationId)
+        ).data.participantIds;
+
+      allow write: if isConversationMember()
+        && request.resource != null
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    match /room-media/{roomId}/{fileName} {
+      // Any active signed-in user can view media in a public room;
+      // private-room media is visible only to members and the owner.
+      allow read: if activeUser()
+        && roomExists(roomId)
+        && (roomData(roomId).isPrivate != true
+          || request.auth.uid in roomData(roomId).memberIds
+          || isOwner());
+
+      // Uploads are restricted to active members; no arbitrary room uploads.
+      allow write: if roomMember(roomId)
+        && request.resource != null
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType.matches('(image/(jpeg|png|webp)|video/(mp4|webm))');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if isOwner();
+    }
   }
-  match /avatars/{uid}/{file} {
-   allow read: if signedIn();
-   allow write: if signedIn() && request.auth.uid == uid && request.resource.size < 5 * 1024 * 1024
-     && request.resource.contentType.matches('image/(jpeg|png|webp)');
-  }
-  match /dm-audio/{conversationId}/{uid}/{file} {
-   function isConversationMember() {
-    return activeUser() && request.auth.uid == uid
-      && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.participantIds;
-   }
-   allow read: if activeUser()
-     && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.participantIds;
-   allow write: if isConversationMember() && request.resource.size < 10 * 1024 * 1024
-     && request.resource.contentType == 'audio/mp4';
-  }
-  match /dm-media/{conversationId}/{uid}/{file} {
-   function isConversationMember() {
-    return activeUser() && request.auth.uid == uid
-      && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.participantIds;
-   }
-   allow read: if activeUser()
-     && request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.participantIds;
-   allow write: if isConversationMember() && request.resource.size < 8 * 1024 * 1024
-     && request.resource.contentType.matches('image/(jpeg|png|webp)');
-  }
-  match /room-media/{roomId}/{file} {
-   allow read: if signedIn();
-   allow write: if signedIn() && request.resource.size < 15 * 1024 * 1024
-     && request.resource.contentType.matches('(image/.*|video/.*)');
-  }
-  match /{allPaths=**} { allow read, write: if isOwner(); }
- }
 }
