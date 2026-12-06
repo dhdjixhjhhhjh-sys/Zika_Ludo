@@ -48,6 +48,29 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: flutter create --platforms=android --org com.zika .
 
+      - name: Set Android launcher app name
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          updated, count = re.subn(
+              r'android:label="[^"]*"',
+              'android:label="Zika Ludo"',
+              source,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not set Android launcher label.")
+          manifest.write_text(updated)
+          print("Android launcher label set to Zika Ludo.")
+          PY
+
       - name: Configure Android runtime permissions
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
