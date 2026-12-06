@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -127,102 +128,198 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    const gold = Color(0xFFFFC928);
+    const deepPurple = Color(0xFF100526);
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: const BorderSide(color: Color(0xFF7042A8)),
+    );
+
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 430),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 22),
-                  const CircleAvatar(
-                    radius: 42,
-                    backgroundColor: Color(0xFF7C3AED),
-                    child: Icon(Icons.forum_rounded, size: 42, color: Colors.white),
-                  ),
-                  const SizedBox(height: 18),
-                  const Text('Zika Ludo', textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 2)),
-                  const SizedBox(height: 8),
-                  Text('أنشئ حسابك وابدأ التواصل', textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white.withValues(alpha: .7))),
-                  const SizedBox(height: 30),
-                  TextField(
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    textDirection: TextDirection.ltr,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم الهاتف مع مفتاح الدولة',
-                      hintText: '+201xxxxxxxxx',
-                      prefixIcon: Icon(Icons.phone_android),
-                      border: OutlineInputBorder(),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF321064), deepPurple, Color(0xFF090416)],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 4),
+                    Center(
+                      child: SizedBox(
+                        width: 270,
+                        height: 270,
+                        child: SvgPicture.asset(
+                          'assets/zika_ludo_logo.svg',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  FilledButton.icon(
-                    onPressed: _busy ? null : _sendPhoneCode,
-                    icon: const Icon(Icons.sms_outlined),
-                    label: const Text('إرسال رمز التحقق'),
-                  ),
-                  if (_verificationId != null) ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _code,
-                      keyboardType: TextInputType.number,
-                      textDirection: TextDirection.ltr,
-                      decoration: const InputDecoration(
-                        labelText: 'رمز التحقق المرسل SMS',
-                        prefixIcon: Icon(Icons.verified_user_outlined),
-                        border: OutlineInputBorder(),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'أهلاً بيك في Zika Ludo',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Color(0xFFFFD95B),
+                        fontSize: 25,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    FilledButton(
-                      onPressed: _busy ? null : _verifyPhoneCode,
-                      child: const Text('تأكيد الرقم وإنشاء الحساب'),
+                    const Text(
+                      'العب، اتكلم، واتواصل مع أصحابك',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFFD8C8F4), fontSize: 14),
+                    ),
+                    const SizedBox(height: 26),
+                    TextField(
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        labelText: 'رقم الهاتف مع مفتاح الدولة',
+                        hintText: '+201xxxxxxxxx',
+                        hintStyle: const TextStyle(color: Color(0xFF9C88B8)),
+                        labelStyle: const TextStyle(color: Color(0xFFE5D9F7)),
+                        prefixIcon: const Icon(Icons.phone_android, color: gold),
+                        filled: true,
+                        fillColor: const Color(0xFF211039),
+                        border: fieldBorder,
+                        enabledBorder: fieldBorder,
+                        focusedBorder: fieldBorder.copyWith(
+                          borderSide: const BorderSide(color: gold, width: 1.8),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFFE477), Color(0xFFFFB800), Color(0xFFE68A00)],
+                        ),
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x66FFB800), blurRadius: 18, offset: Offset(0, 6)),
+                        ],
+                      ),
+                      child: FilledButton.icon(
+                        onPressed: _busy ? null : _sendPhoneCode,
+                        icon: const Icon(Icons.sms_outlined),
+                        label: const Text('إرسال رمز التحقق'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          foregroundColor: const Color(0xFF321044),
+                          disabledBackgroundColor: Colors.transparent,
+                          disabledForegroundColor: const Color(0xFF6C5A39),
+                          shadowColor: Colors.transparent,
+                          minimumSize: const Size.fromHeight(54),
+                          textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                        ),
+                      ),
+                    ),
+                    if (_verificationId != null) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _code,
+                        keyboardType: TextInputType.number,
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          labelText: 'رمز التحقق المرسل SMS',
+                          labelStyle: const TextStyle(color: Color(0xFFE5D9F7)),
+                          prefixIcon: const Icon(Icons.verified_user_outlined, color: gold),
+                          filled: true,
+                          fillColor: const Color(0xFF211039),
+                          border: fieldBorder,
+                          enabledBorder: fieldBorder,
+                          focusedBorder: fieldBorder.copyWith(
+                            borderSide: const BorderSide(color: gold, width: 1.8),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton(
+                        onPressed: _busy ? null : _verifyPhoneCode,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF7629C7),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(52),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                        ),
+                        child: const Text('تأكيد الرقم وإنشاء الحساب'),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    const Row(children: [
+                      Expanded(child: Divider(color: Color(0xFF68458B))),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 14),
+                        child: Text('أو تابع باستخدام', style: TextStyle(color: Color(0xFFBCA8D8))),
+                      ),
+                      Expanded(child: Divider(color: Color(0xFF68458B))),
+                    ]),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _googleSignIn,
+                      icon: const Icon(Icons.g_mobiledata, size: 28, color: Colors.white),
+                      label: const Text('المتابعة باستخدام Google'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Color(0xFF9874C2)),
+                        backgroundColor: const Color(0xFF24113C),
+                        minimumSize: const Size.fromHeight(52),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _facebookSignIn,
+                      icon: const Icon(Icons.facebook, size: 24, color: Color(0xFF83B9FF)),
+                      label: const Text('المتابعة باستخدام Facebook'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Color(0xFF9874C2)),
+                        backgroundColor: const Color(0xFF24113C),
+                        minimumSize: const Size.fromHeight(52),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                      ),
+                    ),
+                    if (_busy) ...[
+                      const SizedBox(height: 18),
+                      const Center(child: CircularProgressIndicator(color: gold)),
+                    ],
+                    if (_message != null) ...[
+                      const SizedBox(height: 16),
+                      Text(_message!, textAlign: TextAlign.center,
+                        style: const TextStyle(color: Color(0xFFFFD95B))),
+                    ],
+                    if (widget.firebaseNotConfigured) ...[
+                      const SizedBox(height: 20),
+                      const Text(
+                        'واجهة الدخول جاهزة، لكن يلزم إكمال إعداد Firebase وتفعيل طرق تسجيل الدخول لتعمل المصادقة.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Color(0xFFFFC46B), fontSize: 12),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    const Text(
+                      'بالمتابعة، أنت توافق على شروط الاستخدام وسياسة الخصوصية.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, color: Color(0xFF9D8AB6)),
                     ),
                   ],
-                  const SizedBox(height: 22),
-                  const Row(children: [Expanded(child: Divider()), Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12), child: Text('أو'),
-                  ), Expanded(child: Divider())]),
-                  const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : _googleSignIn,
-                    icon: const Icon(Icons.g_mobiledata, size: 28),
-                    label: const Text('المتابعة باستخدام Google'),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : _facebookSignIn,
-                    icon: const Icon(Icons.facebook, size: 24),
-                    label: const Text('المتابعة باستخدام Facebook'),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                  ),
-                  if (_busy) ...[
-                    const SizedBox(height: 18),
-                    const Center(child: CircularProgressIndicator()),
-                  ],
-                  if (_message != null) ...[
-                    const SizedBox(height: 16),
-                    Text(_message!, textAlign: TextAlign.center,
-                      style: const TextStyle(color: Color(0xFFC4B5FD))),
-                  ],
-                  if (widget.firebaseNotConfigured) ...[
-                    const SizedBox(height: 20),
-                    const Text('هذه الواجهة جاهزة، لكن يلزم ربط مشروع Firebase وتفعيل مزودي Phone وGoogle وFacebook قبل أن تعمل المصادقة الحقيقية.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.orangeAccent, fontSize: 12)),
-                  ],
-                  const SizedBox(height: 24),
-                  Text('بالمتابعة، أنت توافق على شروط الاستخدام وسياسة الخصوصية.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: .5))),
-                ],
+                ),
               ),
             ),
           ),
@@ -230,4 +327,4 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
-}
+}\n}
