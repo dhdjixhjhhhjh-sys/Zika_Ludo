@@ -42,7 +42,8 @@ class _LoginScreenState extends State<LoginScreen> {
     } on FirebaseAuthException catch (e) {
       _showMessage(_authError(e));
     } catch (e) {
-      _showMessage('تعذر تسجيل الدخول. تأكد من الإعدادات والاتصال بالإنترنت.');
+      debugPrint('Zika Ludo sign-in error: $e');
+      _showMessage('تعذر تسجيل الدخول: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
