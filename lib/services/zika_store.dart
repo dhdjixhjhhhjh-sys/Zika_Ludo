@@ -31,9 +31,20 @@ class ZikaStore {
     if (authUser == null) throw StateError('يجب تسجيل الدخول أولاً');
     final profileRef = _db.collection('users').doc(authUser.uid);
     final walletRef = _db.collection('wallets').doc(authUser.uid);
-    final results = await Future.wait([profileRef.get(), walletRef.get()]);
-    final profile = results[0].data() as Map<String, dynamic>? ?? {};
-    final wallet = results[1].data() as Map<String, dynamic>? ?? {};
+    // The Auth onCreate trigger provisions the profile and starter wallet asynchronously.
+    // Retry briefly so a fresh sign-in does not race that server-side initialization.
+    DocumentSnapshot<Map<String, dynamic>> profileSnapshot;
+    DocumentSnapshot<Map<String, dynamic>> walletSnapshot;
+    for (var attempt = 0; ; attempt++) {
+      final results = await Future.wait([profileRef.get(), walletRef.get()]);
+      profileSnapshot = results[0];
+      walletSnapshot = results[1];
+      if (profileSnapshot.exists && walletSnapshot.exists) break;
+      if (attempt >= 5) break;
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+    final profile = profileSnapshot.data() ?? {};
+    final wallet = walletSnapshot.data() ?? {};
     final token = await authUser.getIdTokenResult(true);
     final user = ZikaUser(
       id: authUser.uid,
