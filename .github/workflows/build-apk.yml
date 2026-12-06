@@ -214,6 +214,21 @@ jobs:
           print("\n".join(changed))
           PY
 
+      - name: Work around Android Lint crash in dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/disable-vital-lint.gradle" <<'GRADLE'
+          allprojects {
+              tasks.configureEach {
+                  if (name.startsWith("lintVitalAnalyze")) {
+                      enabled = false
+                  }
+              }
+          }
+          GRADLE
+
       - name: Build release APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: flutter build apk --release
