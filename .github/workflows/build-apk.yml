@@ -112,6 +112,10 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
 
+      - name: Run Flutter widget tests
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: flutter test --no-pub
+
       - name: Verify Android plugin compile SDK requirements
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
