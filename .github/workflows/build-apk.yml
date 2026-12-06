@@ -69,10 +69,10 @@ jobs:
               if f'android:name="{permission}"' not in source
           ]
           if missing:
-              match = re.search(r"(?m)^\s*<application\\b", source)
+              match = re.search(r"(?m)^\s*<application\b", source)
               if not match:
                   raise SystemExit("Could not find application tag in AndroidManifest.xml")
-              source = source[:match.start()] + "\\n".join(missing) + "\\n" + source[match.start():]
+              source = source[:match.start()] + "\n".join(missing) + "\n" + source[match.start():]
               manifest.write_text(source)
           print("Android network, microphone, audio-routing and notification permissions verified.")
           PY
