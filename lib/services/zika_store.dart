@@ -31,17 +31,26 @@ class ZikaStore {
     if (authUser == null) throw StateError('يجب تسجيل الدخول أولاً');
     final profileRef = _db.collection('users').doc(authUser.uid);
     final walletRef = _db.collection('wallets').doc(authUser.uid);
-    // The Auth onCreate trigger provisions the profile and starter wallet asynchronously.
-    // Retry briefly so a fresh sign-in does not race that server-side initialization.
-    DocumentSnapshot<Map<String, dynamic>> profileSnapshot;
-    DocumentSnapshot<Map<String, dynamic>> walletSnapshot;
-    for (var attempt = 0; ; attempt++) {
+    // Auth onCreate provisions both documents asynchronously. Allow cold starts
+    // enough time, and never continue with a half-created account.
+    DocumentSnapshot<Map<String, dynamic>>? profileSnapshot;
+    DocumentSnapshot<Map<String, dynamic>>? walletSnapshot;
+    for (var attempt = 0; attempt < 10; attempt++) {
       final results = await Future.wait([profileRef.get(), walletRef.get()]);
       profileSnapshot = results[0];
       walletSnapshot = results[1];
       if (profileSnapshot.exists && walletSnapshot.exists) break;
-      if (attempt >= 5) break;
-      await Future.delayed(const Duration(milliseconds: 500));
+      if (attempt < 9) {
+        await Future.delayed(const Duration(seconds: 1));
+      }
+    }
+    if (profileSnapshot == null ||
+        walletSnapshot == null ||
+        !profileSnapshot.exists ||
+        !walletSnapshot.exists) {
+      throw StateError(
+        'لم يكتمل إنشاء ملف الحساب والمحفظة من Firebase. حاول تسجيل الدخول مرة أخرى.',
+      );
     }
     final profile = profileSnapshot.data() ?? {};
     final wallet = walletSnapshot.data() ?? {};
