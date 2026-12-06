@@ -383,13 +383,109 @@ class _RoomPageState extends State<RoomPage> {
   void dispose() { message.dispose(); _entranceTimer?.cancel(); _roomHeartbeat?.cancel(); _micControlSubscription?.cancel(); widget.store.releaseRoomMic(widget.room.id).catchError((e)=>debugPrint('Mic release: $e')); _rtc?.leaveChannel(); _rtc?.release(); widget.store.leaveRoomOnFirebase(widget.room.id).catchError((e)=>debugPrint('Room leave: $e')); super.dispose(); }
 
   Future<void> _toggleRoomAudio() async {
-    try { if(_joined){await _rtc?.leaveChannel();await widget.store.releaseRoomMic(widget.room.id);setState((){_joined=false;_localAudioLevel=0;});return;}
-      final permission=await Permission.microphone.request(); if(!permission.isGranted) throw StateError('يجب السماح باستخدام الميكروفون');
-      await widget.store.claimRoomMic(widget.room.id); final credentials=await widget.store.getRoomRtcToken(widget.room.id); final engine=createAgoraRtcEngine(); _rtc=engine;
-      await engine.initialize(RtcEngineContext(appId:credentials['appId'] as String)); await engine.setChannelProfile(ChannelProfileType.channelProfileLiveBroadcasting); await engine.setClientRole(role:ClientRoleType.clientRoleBroadcaster); await engine.enableAudio(); await engine.enableAudioVolumeIndication(interval:200,smooth:3,reportVad:true); engine.registerEventHandler(RtcEngineEventHandler(onAudioVolumeIndication:(connection,speakers,speakerNumber,totalVolume){final local=(credentials['uid'] as int);final mine=speakers.where((v)=>v.uid==local).toList();final level=mine.isEmpty?0.0:((mine.first.volume ?? 0)/255.0).clamp(0.0,1.0);if(mounted&&_joined&&!_muted)setState(()=>_localAudioLevel=level);})); await engine.joinChannel(token:credentials['token'] as String,channelId:credentials['channelName'] as String,uid:credentials['uid'] as int,options:const ChannelMediaOptions(channelProfile:ChannelProfileType.channelProfileLiveBroadcasting,clientRoleType:ClientRoleType.clientRoleBroadcaster,publishMicrophoneTrack:true,autoSubscribeAudio:true,autoSubscribeVideo:false));
-      if(credentials['canSpeak']!=true){await engine.muteLocalAudioStream(true);_muted=true;}
-      if(mounted)setState(()=>_joined=true);
-    } catch(e){_rtc?.leaveChannel();_rtc?.release();_rtc=null;widget.store.releaseRoomMic(widget.room.id).catchError((_){});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر تشغيل صوت الغرفة. تأكد من إعداد Agora: $e')));}
+    if (_joined) {
+      final engine = _rtc;
+      _rtc = null;
+      try {
+        await engine?.leaveChannel();
+      } finally {
+        await engine?.release();
+        await widget.store.releaseRoomMic(widget.room.id);
+        if (mounted) {
+          setState(() {
+            _joined = false;
+            _localAudioLevel = 0;
+            _muted = false;
+          });
+        }
+      }
+      return;
+    }
+
+    RtcEngine? engine;
+    var micClaimed = false;
+    try {
+      final permission = await Permission.microphone.request();
+      if (!permission.isGranted) {
+        throw StateError('يجب السماح باستخدام الميكروفون');
+      }
+      await widget.store.claimRoomMic(widget.room.id);
+      micClaimed = true;
+      final credentials = await widget.store.getRoomRtcToken(widget.room.id);
+      engine = createAgoraRtcEngine();
+      _rtc = engine;
+      await engine.initialize(
+        RtcEngineContext(appId: credentials['appId'] as String),
+      );
+      await engine.setChannelProfile(
+        ChannelProfileType.channelProfileLiveBroadcasting,
+      );
+      await engine.setClientRole(
+        role: ClientRoleType.clientRoleBroadcaster,
+      );
+      await engine.enableAudio();
+      await engine.enableAudioVolumeIndication(
+        interval: 200,
+        smooth: 3,
+        reportVad: true,
+      );
+      engine.registerEventHandler(
+        RtcEngineEventHandler(
+          onAudioVolumeIndication:
+              (connection, speakers, speakerNumber, totalVolume) {
+            final localUid = credentials['uid'] as int;
+            final localSpeakers =
+                speakers.where((speaker) => speaker.uid == localUid);
+            final level = localSpeakers.isEmpty
+                ? 0.0
+                : ((localSpeakers.first.volume ?? 0) / 255.0)
+                    .clamp(0.0, 1.0);
+            if (mounted && _joined && !_muted) {
+              setState(() => _localAudioLevel = level);
+            }
+          },
+        ),
+      );
+      await engine.joinChannel(
+        token: credentials['token'] as String,
+        channelId: credentials['channelName'] as String,
+        uid: credentials['uid'] as int,
+        options: const ChannelMediaOptions(
+          channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+          clientRoleType: ClientRoleType.clientRoleBroadcaster,
+          publishMicrophoneTrack: true,
+          autoSubscribeAudio: true,
+          autoSubscribeVideo: false,
+        ),
+      );
+      if (credentials['canSpeak'] != true) {
+        await engine.muteLocalAudioStream(true);
+        _muted = true;
+      }
+      if (mounted) setState(() => _joined = true);
+    } catch (error) {
+      if (identical(_rtc, engine)) _rtc = null;
+      try {
+        await engine?.leaveChannel();
+      } catch (_) {}
+      try {
+        await engine?.release();
+      } catch (_) {}
+      if (micClaimed) {
+        try {
+          await widget.store.releaseRoomMic(widget.room.id);
+        } catch (_) {}
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'تعذر تشغيل صوت الغرفة. تأكد من إعداد Agora: $error',
+            ),
+          ),
+        );
+      }
+    }
   }
   Future<void> _moderateMember() async {
     final target=TextEditingController();
